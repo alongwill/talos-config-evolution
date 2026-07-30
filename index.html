@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Talos Config Evolution — v1alpha1 &rarr; multi-doc</title>
+<style>
+  :root {
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --border:#30363d;
+    --text:#e6edf3; --muted:#8b949e; --dim:#6e7681;
+    --accent:#ff7300; --accent2:#58a6ff;
+    --keep:#3fb950;      /* still configured via v1alpha1 */
+    --gone:#f85149;      /* superseded by a document */
+    --inherit:#db6d28;   /* inside a superseded parent block */
+    --removed:#8b949e;   /* deprecated, no replacement doc */
+    --newv:#a371f7;      /* introduced at the selected version */
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--accent2)}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+  header{position:sticky;top:0;z-index:30;background:rgba(13,17,23,.95);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:12px 18px 14px}
+  .titlerow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:18px;margin:0}
+  h1 .dot{color:var(--accent)}
+  .sub{color:var(--muted);font-size:12px}
+  .sub a{margin-left:4px}
+
+  /* ---- version slider ---- */
+  .sliderbox{margin-top:12px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .slidewrap{flex:1 1 420px;min-width:300px}
+  input[type=range]{width:100%;margin:0;accent-color:var(--accent);height:22px}
+  .ticks{display:flex;justify-content:space-between;margin-top:-2px}
+  .ticks span{font-size:11px;color:var(--dim);cursor:pointer;padding:2px 4px;border-radius:4px}
+  .ticks span:hover{color:var(--text)}
+  .ticks span.on{color:var(--accent);font-weight:700;background:rgba(255,115,0,.12)}
+  .vernow{font-size:26px;font-weight:700;letter-spacing:.5px;min-width:78px;text-align:center}
+  .vernow small{display:block;font-size:10px;font-weight:400;color:var(--muted);letter-spacing:.4px}
+
+  /* ---- summary counters ---- */
+  .counts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .cnt{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:7px 12px;font-size:12px;display:flex;align-items:center;gap:7px;cursor:pointer;
+    user-select:none}
+  .cnt:hover{border-color:var(--accent2)}
+  .cnt.active{border-color:var(--accent);background:var(--panel2)}
+  .cnt b{font-size:16px}
+  .swatch{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .sw-keep{background:var(--keep)} .sw-gone{background:var(--gone)}
+  .sw-inherit{background:var(--inherit)}
+  .sw-removed{background:var(--removed)} .sw-new{background:var(--newv)}
+
+  .toolrow{display:flex;gap:9px;margin-top:11px;flex-wrap:wrap;align-items:center}
+  input[type=search]{flex:1 1 240px;min-width:180px;background:var(--panel);
+    border:1px solid var(--border);color:var(--text);padding:8px 11px;border-radius:var(--radius)}
+  input[type=search]:focus{outline:none;border-color:var(--accent2)}
+  button,select{background:var(--panel);border:1px solid var(--border);color:var(--text);
+    padding:7px 11px;border-radius:var(--radius);font-size:12px;cursor:pointer}
+  button:hover,select:hover{border-color:var(--accent2)}
+  button.on{border-color:var(--accent);color:var(--accent)}
+
+  /* ---- two panes ---- */
+  .panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px 18px 200px;
+    max-width:1680px;margin:0 auto;align-items:start}
+  @media(max-width:960px){.panes{grid-template-columns:1fr}}
+  .pane{background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .pane > h2{margin:0;padding:11px 14px;font-size:13px;letter-spacing:.6px;text-transform:uppercase;
+    border-bottom:1px solid var(--border);display:flex;justify-content:space-between;
+    align-items:center;position:sticky;top:0;background:var(--panel2);z-index:5}
+  .pane > h2 .note{font-size:10px;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:400}
+  .panebody{padding:8px 6px;max-height:calc(100vh - 300px);overflow:auto}
+
+  /* ---- v1alpha1 tree ---- */
+  .sect{margin:4px 0 10px}
+  .sect > .shead{font-family:ui-monospace,monospace;font-size:12px;color:var(--accent);
+    padding:5px 10px;cursor:pointer;font-weight:700}
+  .row{display:flex;align-items:flex-start;gap:7px;padding:3px 10px;border-radius:6px;
+    cursor:pointer;position:relative;font-size:12.5px}
+  .row:hover{background:var(--panel2)}
+  .row .bar{width:3px;align-self:stretch;border-radius:2px;flex:0 0 3px;min-height:16px}
+  .row .fname{font-family:ui-monospace,monospace;word-break:break-all}
+  .row .arrow{color:var(--dim);font-size:11px}
+  .row .to{font-family:ui-monospace,monospace;font-size:11px;color:var(--accent2)}
+  .row.s-gone .fname{color:var(--muted);text-decoration:line-through;
+    text-decoration-color:rgba(248,81,73,.7)}
+  .row.s-gone .bar{background:var(--gone)}
+  .row.s-keep .bar{background:var(--keep)}
+  .row.s-inherited .bar{background:var(--inherit);opacity:.65}
+  .row.s-inherited .fname{color:var(--dim)}
+  .row.s-removed .bar{background:var(--removed)}
+  .row.s-removed .fname{color:var(--muted);text-decoration:line-through}
+  .row.isnew{background:rgba(163,113,247,.12)}
+  .row.sel{outline:1px solid var(--accent);background:rgba(255,115,0,.1)}
+  .row.linked{background:rgba(88,166,255,.16)}
+  .kids{margin-left:14px;border-left:1px dashed var(--border);padding-left:4px}
+  .caret{color:var(--dim);width:10px;flex:0 0 10px;font-size:10px;margin-top:3px}
+  .badge{font-size:9.5px;padding:0 5px;border-radius:20px;border:1px solid var(--border);
+    color:var(--muted);white-space:nowrap}
+  .badge.nv{color:var(--newv);border-color:var(--newv)}
+
+  /* ---- documents pane ---- */
+  .dgroup{margin:6px 0 12px}
+  .dgroup h3{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);
+    margin:0 0 6px;padding:0 10px}
+  .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:7px;padding:0 8px}
+  .doc{background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--accent2);
+    border-radius:8px;padding:7px 9px;cursor:pointer;font-size:12px}
+  .doc:hover{border-color:var(--accent2);transform:translateY(-1px)}
+  .doc .dk{font-family:ui-monospace,monospace;font-weight:600;word-break:break-all;font-size:11.5px}
+  .doc .dm{color:var(--muted);font-size:10px;margin-top:3px;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .doc.isnew{border-left-color:var(--newv);background:rgba(163,113,247,.11)}
+  .doc.sel{outline:1px solid var(--accent)}
+  .doc.linked{outline:1px solid var(--accent2);background:rgba(88,166,255,.15)}
+  .doc.known{border-left-color:var(--keep)}
+  .doc .tick{color:var(--keep)}
+
+  .empty{color:var(--muted);text-align:center;padding:26px;font-size:12px}
+
+  /* ---- detail drawer ---- */
+  .drawer{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--panel);
+    border-top:1px solid var(--border);box-shadow:0 -8px 30px rgba(0,0,0,.5);
+    padding:14px 20px;max-height:46vh;overflow:auto;transform:translateY(105%);
+    transition:transform .18s ease}
+  .drawer.open{transform:none}
+  .drawer .dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .drawer h3{margin:0;font-size:17px;font-family:ui-monospace,monospace;word-break:break-all}
+  .drawer .x{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:0}
+  .drawer .meta{color:var(--muted);font-size:11.5px;margin-top:2px}
+  .dsec{margin-top:11px}
+  .dsec .h{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:3px}
+  .dsec.ubu{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 11px}
+  .dsec.ubu .h{color:var(--accent)}
+  .dsec .note{border-left:2px solid var(--gone);padding-left:9px;color:var(--muted);font-size:12.5px}
+  .chip{display:inline-block;background:var(--panel2);border:1px solid var(--accent2);color:var(--accent2);
+    border-radius:20px;padding:2px 9px;margin:3px 4px 0 0;font-size:11px;cursor:pointer;
+    font-family:ui-monospace,monospace}
+  .chip:hover{background:rgba(88,166,255,.2)}
+  .chip.plain{border-color:var(--border);color:var(--muted);cursor:default}
+  .statusbtns{display:flex;gap:7px;margin-top:5px}
+  .statusbtns button{flex:0 0 auto;padding:6px 14px}
+  .statusbtns button.active{border-color:var(--keep);color:var(--keep);background:rgba(63,185,80,.14)}
+  footer{color:var(--dim);font-size:11px;text-align:center;padding:14px 20px 26px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titlerow">
+    <h1>Talos Config <span class="dot">Evolution</span></h1>
+    <span class="sub">
+      v1alpha1 machine config (left) &rarr; multi-document config (right) &middot;
+      drag the slider through releases
+      <a href="../config-explorer/">plain explorer &rarr;</a>
+    </span>
+  </div>
+
+  <div class="sliderbox">
+    <div class="vernow" id="vernow">v1.14<small>VIEWING</small></div>
+    <div class="slidewrap">
+      <input type="range" id="slider" min="0" max="6" step="1" value="6" />
+      <div class="ticks" id="ticks"></div>
+    </div>
+  </div>
+
+  <div class="counts" id="counts"></div>
+
+  <div class="toolrow">
+    <input type="search" id="search" placeholder="Search fields, kinds, descriptions&hellip;  ( / to focus )" />
+    <button id="btnNew" title="Only show items introduced at the selected version">Only new at this version</button>
+    <button id="btnExpand">Collapse all</button>
+    <select id="fGroup"><option value="">All doc groups</option></select>
+  </div>
+</header>
+
+<div class="panes">
+  <section class="pane">
+    <h2>
+      <span>&larr; v1alpha1 &nbsp;<span class="note" id="lcount"></span></span>
+      <span class="note">single <code>machine:</code>/<code>cluster:</code> document</span>
+    </h2>
+    <div class="panebody" id="left"></div>
+  </section>
+
+  <section class="pane">
+    <h2>
+      <span>Config documents &rarr; &nbsp;<span class="note" id="rcount"></span></span>
+      <span class="note">one <code>kind:</code> per concern</span>
+    </h2>
+    <div class="panebody" id="right"></div>
+  </section>
+</div>
+
+<footer>
+  Generated from <code>pkg/machinery/config/types/</code> by <code>generate-data.py</code> &middot;
+  versions derived from git release tags &middot;
+  <a href="README.md">how this works</a> &middot;
+  <a href="../storage/README.md">storage tutorial</a>
+</footer>
+
+<div class="drawer" id="drawer"></div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var DOCS = window.TALOS_DOCS || [];
+  var TREE = window.TALOS_V1ALPHA1 || {};
+  // shared with the v1 explorer so "Known" marks carry across both pages
+  var STORE = "talos-config-explorer.v1";
+
+  var VERSIONS = ["v1.8","v1.9","v1.10","v1.11","v1.12","v1.13","v1.14"];
+  var GROUP_LABEL = {
+    network:"Networking", kubernetes:"Kubernetes", block:"Block / Volumes",
+    storage:"Storage (LVM/RAID)", cri:"CRI / Registries", runtime:"Runtime / OS",
+    cluster:"Cluster / Discovery", security:"Security", hardware:"Hardware",
+    siderolink:"SideroLink"
+  };
+  var GROUP_ORDER = ["network","kubernetes","block","storage","cri","runtime","cluster","security","hardware","siderolink"];
+
+  function vnum(v){ var p=v.replace("v","").split("."); return (+p[0])*1000 + (+p[1]); }
+  var DOCBY = {}; DOCS.forEach(function(d){ DOCBY[d.kind]=d; });
+
+  // ---- state ----
+  var state = {
+    vi: VERSIONS.length - 1,
+    q: "",
+    group: "",
+    onlyNew: false,
+    filter: "",           // "", keep, gone, removed
+    collapsed: {},
+    sel: null,            // {type:'field'|'doc', id}
+    linked: {},
+    progress: load()
+  };
+  function load(){ try{ return JSON.parse(localStorage.getItem(STORE))||{}; }catch(e){ return {}; } }
+  function save(){ localStorage.setItem(STORE, JSON.stringify(state.progress)); }
+  function ver(){ return VERSIONS[state.vi]; }
+  function vlim(){ return vnum(ver()); }
+
+  // ---- flatten the v1alpha1 tree ----
+  var FIELDS = [];
+  (function flat(nodes, parent){
+    (nodes||[]).forEach(function(n){
+      n._parent = parent;
+      FIELDS.push(n);
+      flat(n.children, n);
+    });
+  })([].concat(TREE.machine||[], TREE.cluster||[]), null);
+
+  /* Status of a v1alpha1 field AT the selected version.
+
+     Own status:
+       gone    - deprecated and at least one replacement document already exists
+       removed - deprecated with no document replacement (dropped or locked)
+       keep    - still the canonical (or only) way to configure this
+     A field deprecated by a document that does not exist yet counts as "keep",
+     because at that point in history v1alpha1 really was the only option.
+
+     Effective status additionally inherits from ancestors: individual leaves under
+     a superseded block (e.g. .machine.install.* once UnattendedInstallConfig exists)
+     carry no Deprecated marker of their own, but they moved with their parent. */
+  function ownStatus(n){
+    if (!n.deprecated) return "keep";
+    if (availRepl(n).length) return "gone";
+    if (!(n.replacedBy||[]).length) return "removed";
+    return "keep";
+  }
+  function fstatus(n){
+    var own = ownStatus(n);
+    if (own !== "keep") return own;
+    for (var p = n._parent; p; p = p._parent) {
+      if (ownStatus(p) === "gone") return "inherited";
+    }
+    return "keep";
+  }
+  // nearest ancestor that carries the actual deprecation
+  function inheritedFrom(n){
+    for (var p = n._parent; p; p = p._parent) {
+      if (ownStatus(p) === "gone") return p;
+    }
+    return null;
+  }
+  function availRepl(n){
+    return (n.replacedBy||[]).filter(function(k){
+      return DOCBY[k] && vnum(DOCBY[k].since) <= vlim();
+    });
+  }
+  // did this field become superseded exactly at the selected version?
+  function fieldIsNew(n){
+    var a = availRepl(n);
+    if (!a.length) return false;
+    return Math.max.apply(null, a.map(function(k){ return vnum(DOCBY[k].since); })) === vlim()
+        && Math.min.apply(null, a.map(function(k){ return vnum(DOCBY[k].since); })) === vlim();
+  }
+  function docsVisible(){
+    return DOCS.filter(function(d){ return vnum(d.since) <= vlim(); });
+  }
+  function replacedFieldsOf(kind){
+    return FIELDS.filter(function(n){ return (n.replacedBy||[]).indexOf(kind) !== -1; });
+  }
+
+  // ---- matching ----
+  function qmatch(s){ return !state.q || (s||"").toLowerCase().indexOf(state.q) !== -1; }
+  function fieldMatches(n){
+    if (!qmatch(n.path + " " + n.desc + " " + (n.replacedBy||[]).join(" "))) return false;
+    if (state.filter && fstatus(n) !== state.filter) return false;
+    if (state.onlyNew && !fieldIsNew(n)) return false;
+    if (state.group) {
+      var r = availRepl(n);
+      if (!r.some(function(k){ return DOCBY[k].group === state.group; })) return false;
+    }
+    return true;
+  }
+  function docMatches(d){
+    if (vnum(d.since) > vlim()) return false;
+    if (!qmatch(d.kind + " " + d.desc + " " + d.ubuntu)) return false;
+    if (state.group && d.group !== state.group) return false;
+    if (state.onlyNew && d.since !== ver()) return false;
+    return true;
+  }
+  // keep a parent visible when a descendant matches
+  function subtreeMatches(n){
+    return fieldMatches(n) || (n.children||[]).some(subtreeMatches);
+  }
+
+  var el = function(id){ return document.getElementById(id); };
+
+  // ---- version slider ----
+  var slider = el("slider");
+  slider.max = String(VERSIONS.length - 1);
+  slider.value = String(state.vi);
+  el("ticks").innerHTML = VERSIONS.map(function(v,i){
+    return '<span data-i="'+i+'">'+v.replace("v","")+'</span>';
+  }).join("");
+  el("ticks").addEventListener("click", function(e){
+    var t = e.target.closest("span[data-i]");
+    if (t) { state.vi = +t.getAttribute("data-i"); slider.value = String(state.vi); render(); }
+  });
+  slider.addEventListener("input", function(){ state.vi = +slider.value; render(); });
+
+  // ---- doc group filter ----
+  GROUP_ORDER.forEach(function(g){
+    if (!DOCS.some(function(d){ return d.group === g; })) return;
+    var o = document.createElement("option");
+    o.value = g; o.textContent = GROUP_LABEL[g] || g;
+    el("fGroup").appendChild(o);
+  });
+
+  // ---- render ----
+  function render(){
+    el("vernow").innerHTML = ver() + "<small>VIEWING</small>";
+    Array.prototype.forEach.call(el("ticks").children, function(s,i){
+      s.className = i === state.vi ? "on" : "";
+    });
+    renderCounts();
+    renderLeft();
+    renderRight();
+  }
+
+  function renderCounts(){
+    var c = { keep:0, gone:0, inherited:0, removed:0 };
+    FIELDS.forEach(function(n){ c[fstatus(n)]++; });
+    var vis = docsVisible();
+    var nu  = vis.filter(function(d){ return d.since === ver(); }).length;
+    var defs = [
+      ["", "sw-new", vis.length, "documents exist", "All documents available at " + ver()],
+      ["keep", "sw-keep", c.keep, "still v1alpha1", "Fields with no document replacement at " + ver() + " — click to filter"],
+      ["gone", "sw-gone", c.gone, "superseded", "Fields a document explicitly replaces by " + ver() + " — click to filter"],
+      ["inherited", "sw-inherit", c.inherited, "moved with parent", "Leaf fields inside a superseded block — click to filter"],
+      ["removed", "sw-removed", c.removed, "dropped", "Deprecated with no document replacement — click to filter"]
+    ];
+    el("counts").innerHTML = defs.map(function(d){
+      var active = d[0] !== "" && state.filter === d[0];
+      return '<div class="cnt'+(active?" active":"")+'" data-f="'+d[0]+'" title="'+d[4]+'">'+
+        '<i class="swatch '+d[1]+'"></i><b>'+d[2]+'</b> '+d[3]+'</div>';
+    }).join("") +
+      '<div class="cnt" data-f="__new" title="Documents introduced in '+ver()+'">'+
+      '<i class="swatch sw-new"></i><b>'+nu+'</b> new in '+ver()+'</div>';
+
+    Array.prototype.forEach.call(el("counts").children, function(c){
+      c.addEventListener("click", function(){
+        var f = c.getAttribute("data-f");
+        if (f === "__new") { state.onlyNew = !state.onlyNew; syncBtns(); }
+        else if (f === "") { state.filter = ""; }
+        else { state.filter = (state.filter === f) ? "" : f; }
+        render();
+      });
+    });
+  }
+
+  function renderLeft(){
+    var host = el("left");
+    host.innerHTML = "";
+    var shown = 0;
+
+    [["machine",".machine"],["cluster",".cluster"]].forEach(function(pair){
+      var key = pair[0];
+      var nodes = (TREE[key]||[]).filter(subtreeMatches);
+      if (!nodes.length) return;
+      var sect = document.createElement("div");
+      sect.className = "sect";
+      var open = !state.collapsed[key];
+      sect.innerHTML = '<div class="shead" data-c="'+key+'">'+(open?"▾":"▸")+" "+pair[1]+":</div>";
+      if (open) {
+        var wrap = document.createElement("div");
+        nodes.forEach(function(n){ wrap.appendChild(rowFor(n)); shown++; });
+        sect.appendChild(wrap);
+      }
+      host.appendChild(sect);
+    });
+
+    host.querySelectorAll(".shead[data-c]").forEach(function(h){
+      h.addEventListener("click", function(){
+        var k = h.getAttribute("data-c");
+        state.collapsed[k] = !state.collapsed[k];
+        renderLeft();
+      });
+    });
+
+    if (!host.children.length) host.innerHTML = '<div class="empty">No v1alpha1 fields match.</div>';
+    var keep = FIELDS.filter(function(n){ return fstatus(n)==="keep"; }).length;
+    el("lcount").textContent = keep + " of " + FIELDS.length + " fields still need v1alpha1";
+  }
+
+  function rowFor(n){
+    var frag = document.createDocumentFragment();
+    var st = fstatus(n);
+    var kids = (n.children||[]).filter(subtreeMatches);
+    var hasKids = kids.length > 0;
+    var open = !state.collapsed[n.path];
+
+    var row = document.createElement("div");
+    row.className = "row s-" + st +
+      (fieldIsNew(n) ? " isnew" : "") +
+      (state.sel && state.sel.type==="field" && state.sel.id===n.path ? " sel" : "") +
+      (state.linked["f:"+n.path] ? " linked" : "");
+    row.id = "f-" + n.path;
+
+    var repl = availRepl(n);
+    var right = "";
+    if (st === "gone" && repl.length) {
+      right = '<span class="arrow">&rarr;</span><span class="to">' +
+              repl.slice(0,2).join(", ") + (repl.length>2 ? " +"+(repl.length-2) : "") + "</span>";
+    } else if (st === "inherited") {
+      var anc = inheritedFrom(n), ar = anc ? availRepl(anc) : [];
+      right = '<span class="arrow">&rarr;</span><span class="to" style="opacity:.7">' +
+              (ar[0] || "parent") + "</span>";
+    } else if (st === "removed") {
+      right = '<span class="badge">dropped</span>';
+    }
+    row.innerHTML =
+      '<span class="bar"></span>' +
+      '<span class="caret">' + (hasKids ? (open ? "▾" : "▸") : "") + '</span>' +
+      '<span class="fname">' + n.field + '</span>' + right +
+      (fieldIsNew(n) ? '<span class="badge nv">new '+ver()+'</span>' : "");
+
+    row.addEventListener("click", function(e){
+      e.stopPropagation();
+      if (hasKids && e.target.classList.contains("caret")) {
+        state.collapsed[n.path] = !state.collapsed[n.path];
+        renderLeft();
+        return;
+      }
+      selectField(n);
+    });
+    frag.appendChild(row);
+
+    if (hasKids && open) {
+      var box = document.createElement("div");
+      box.className = "kids";
+      kids.forEach(function(c){ box.appendChild(rowFor(c)); });
+      frag.appendChild(box);
+    }
+    return frag;
+  }
+
+  function renderRight(){
+    var host = el("right");
+    host.innerHTML = "";
+    var vis = docsVisible().filter(docMatches);
+    GROUP_ORDER.forEach(function(g){
+      var items = vis.filter(function(d){ return d.group === g; });
+      if (!items.length) return;
+      items.sort(function(a,b){ return vnum(a.since)-vnum(b.since) || a.kind.localeCompare(b.kind); });
+      var box = document.createElement("div");
+      box.className = "dgroup";
+      box.innerHTML = '<h3>' + (GROUP_LABEL[g]||g) + ' &middot; ' + items.length + '</h3>';
+      var grid = document.createElement("div");
+      grid.className = "dgrid";
+      items.forEach(function(d){ grid.appendChild(docCard(d)); });
+      box.appendChild(grid);
+      host.appendChild(box);
+    });
+    if (!host.children.length) {
+      host.innerHTML = '<div class="empty">' +
+        (state.onlyNew ? "No config documents were introduced in " + ver() + "."
+                       : "No documents match.") + '</div>';
+    }
+    el("rcount").textContent = docsVisible().length + " available at " + ver();
+  }
+
+  function docCard(d){
+    var isNew = d.since === ver();
+    var known = state.progress[d.kind] === "known";
+    var c = document.createElement("div");
+    c.className = "doc" + (isNew?" isnew":"") + (known?" known":"") +
+      (state.sel && state.sel.type==="doc" && state.sel.id===d.kind ? " sel":"") +
+      (state.linked["d:"+d.kind] ? " linked":"");
+    c.id = "doc-" + d.kind;
+    var nrep = replacedFieldsOf(d.kind).length;
+    c.innerHTML = '<div class="dk">'+(known?'<span class="tick">✓ </span>':"")+d.kind+'</div>' +
+      '<div class="dm">'+ d.since +
+      (isNew ? ' <span class="badge nv">new</span>' : "") +
+      (nrep ? ' <span class="badge">replaces '+nrep+'</span>' : "") +
+      (d.lesson ? ' <span class="badge">tutorial</span>' : "") + '</div>';
+    c.addEventListener("click", function(){ selectDoc(d); });
+    return c;
+  }
+
+  // ---- selection + cross-highlighting ----
+  function selectField(n){
+    state.sel = { type:"field", id:n.path };
+    state.linked = {};
+    availRepl(n).forEach(function(k){ state.linked["d:"+k] = 1; });
+    render();
+    var first = availRepl(n)[0];
+    if (first) scrollTo(el("doc-"+first));
+    drawerField(n);
+  }
+  function selectDoc(d){
+    state.sel = { type:"doc", id:d.kind };
+    state.linked = {};
+    var fs = replacedFieldsOf(d.kind);
+    fs.forEach(function(n){
+      state.linked["f:"+n.path] = 1;
+      // make sure ancestors are expanded so the highlight is visible
+      var p = n._parent;
+      while (p) { delete state.collapsed[p.path]; p = p._parent; }
+      delete state.collapsed[n.path.split(".")[1]];
+    });
+    render();
+    if (fs.length) scrollTo(el("f-"+fs[0].path));
+    drawerDoc(d);
+  }
+  function scrollTo(node){
+    if (node && node.scrollIntoView) node.scrollIntoView({block:"center", behavior:"smooth"});
+  }
+
+  // ---- detail drawer ----
+  function openDrawer(html){
+    var d = el("drawer");
+    d.innerHTML = html;
+    d.classList.add("open");
+    d.querySelector(".x").addEventListener("click", closeDrawer);
+    d.querySelectorAll(".chip[data-doc]").forEach(function(ch){
+      ch.addEventListener("click", function(){
+        var k = ch.getAttribute("data-doc");
+        if (DOCBY[k]) selectDoc(DOCBY[k]);
+      });
+    });
+    d.querySelectorAll(".chip[data-field]").forEach(function(ch){
+      ch.addEventListener("click", function(){
+        var p = ch.getAttribute("data-field");
+        var n = FIELDS.filter(function(x){ return x.path === p; })[0];
+        if (n) selectField(n);
+      });
+    });
+    var sb = d.querySelector(".statusbtns button");
+    if (sb) {
+      d.querySelectorAll(".statusbtns button").forEach(function(b){
+        b.addEventListener("click", function(){
+          var k = b.getAttribute("data-kind");
+          if (state.progress[k] === "known") delete state.progress[k];
+          else state.progress[k] = "known";
+          save();
+          render();
+          if (DOCBY[k]) drawerDoc(DOCBY[k]);
+        });
+      });
+    }
+  }
+  function closeDrawer(){ el("drawer").classList.remove("open"); }
+
+  function drawerField(n){
+    var st = fstatus(n), repl = availRepl(n), all = n.replacedBy || [];
+    var future = all.filter(function(k){ return repl.indexOf(k) === -1; });
+    var anc = st === "inherited" ? inheritedFrom(n) : null;
+    var ancRepl = anc ? availRepl(anc) : [];
+    var verdict =
+      st === "gone"      ? '<b style="color:var(--gone)">Superseded at ' + ver() + '</b> — configure this with the document(s) on the right instead.' :
+      st === "inherited"  ? '<b style="color:var(--inherit)">Moved along with <code>' + anc.path + '</code></b> at ' + ver() +
+                            ' — this field has no <code>Deprecated</code> marker of its own, but its parent block is superseded, so it moved too.' :
+      st === "removed"    ? '<b style="color:var(--removed)">Deprecated with no document replacement.</b>' :
+      all.length          ? '<b style="color:var(--keep)">Still required in v1alpha1 at ' + ver() + '.</b> Its replacement lands later (' +
+                            all.map(function(k){ return DOCBY[k] ? DOCBY[k].since : "?"; }).sort()[0] + ').' :
+                            '<b style="color:var(--keep)">Still configured here.</b> No multi-doc replacement exists.';
+    openDrawer(
+      '<div class="dhead"><div><h3>' + n.path + '</h3>' +
+      '<div class="meta">v1alpha1 field &middot; <code>' + esc(n.type) + '</code></div></div>' +
+      '<button class="x">&times;</button></div>' +
+      '<div class="dsec"><div class="h">Status at ' + ver() + '</div><div>' + verdict + '</div></div>' +
+      (n.desc ? '<div class="dsec"><div class="h">What it does</div><div>' + esc(n.desc) + '</div></div>' : "") +
+      (n.note ? '<div class="dsec"><div class="h">Deprecation note (from source)</div>' +
+                '<div class="note">' + esc(n.note) + '</div></div>' : "") +
+      (repl.length ? '<div class="dsec"><div class="h">Use instead (available at ' + ver() + ')</div>' +
+        repl.map(function(k){ return '<span class="chip" data-doc="' + k + '">' + k +
+          ' <small>' + DOCBY[k].since + '</small></span>'; }).join("") + '</div>' : "") +
+      (st === "inherited" && ancRepl.length ? '<div class="dsec"><div class="h">Use instead (via parent block)</div>' +
+        ancRepl.map(function(k){ return '<span class="chip" data-doc="' + k + '">' + k +
+          ' <small>' + DOCBY[k].since + '</small></span>'; }).join("") + '</div>' : "") +
+      (future.length ? '<div class="dsec"><div class="h">Arrives in a later release</div>' +
+        future.map(function(k){ return '<span class="chip plain">' + k + ' <small>' +
+          (DOCBY[k]?DOCBY[k].since:"?") + '</small></span>'; }).join("") + '</div>' : "")
+    );
+  }
+
+  function drawerDoc(d){
+    var fs = replacedFieldsOf(d.kind);
+    var known = state.progress[d.kind] === "known";
+    openDrawer(
+      '<div class="dhead"><div><h3>' + d.kind + '</h3>' +
+      '<div class="meta">' + (GROUP_LABEL[d.group]||d.group) + ' &middot; introduced in <b>' +
+      d.since + '</b> &middot; <code>apiVersion: v1alpha1</code></div></div>' +
+      '<button class="x">&times;</button></div>' +
+      (d.desc ? '<div class="dsec"><div class="h">What it does</div><div>' + esc(d.desc) + '</div></div>' : "") +
+      (d.ubuntu ? '<div class="dsec ubu"><div class="h">Ubuntu / classic Linux equivalent</div><div>' +
+                  esc(d.ubuntu) + '</div></div>' : "") +
+      (fs.length ? '<div class="dsec"><div class="h">Replaces these v1alpha1 fields</div>' +
+        fs.map(function(n){ return '<span class="chip" data-field="' + n.path + '">' + n.path + '</span>'; }).join("") +
+        '</div>'
+        : '<div class="dsec"><div class="h">v1alpha1 relationship</div><div style="color:var(--muted)">' +
+          'Net-new capability — it does not replace any v1alpha1 field.</div></div>') +
+      (d.lesson ? '<div class="dsec"><div class="h">Tutorial</div><a href="' + d.lesson.href + '">&rarr; ' +
+                  esc(d.lesson.label) + '</a></div>' : "") +
+      '<div class="dsec"><div class="h">Your status</div><div class="statusbtns">' +
+      '<button data-kind="' + d.kind + '" class="' + (known?"active":"") + '">' +
+      (known ? "✓ Known" : "Mark as known") + '</button></div></div>'
+    );
+  }
+
+  function esc(s){
+    return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  // ---- toolbar ----
+  el("search").addEventListener("input", function(){
+    state.q = el("search").value.trim().toLowerCase(); render();
+  });
+  function syncBtns(){ el("btnNew").className = state.onlyNew ? "on" : ""; }
+  el("btnNew").addEventListener("click", function(){
+    state.onlyNew = !state.onlyNew; syncBtns(); render();
+  });
+  el("fGroup").addEventListener("change", function(){
+    state.group = el("fGroup").value; render();
+  });
+  el("btnExpand").addEventListener("click", function(){
+    var anyOpen = Object.keys(state.collapsed).length === 0;
+    if (anyOpen) {
+      FIELDS.forEach(function(n){ if (n.children && n.children.length) state.collapsed[n.path]=1; });
+      state.collapsed.machine = 1; state.collapsed.cluster = 1;
+      el("btnExpand").textContent = "Expand all";
+    } else {
+      state.collapsed = {};
+      el("btnExpand").textContent = "Collapse all";
+    }
+    renderLeft();
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape") closeDrawer();
+    if (e.key === "/" && document.activeElement !== el("search")) {
+      e.preventDefault(); el("search").focus();
+    }
+    if (e.key === "ArrowLeft" && document.activeElement !== el("search") && state.vi > 0) {
+      state.vi--; slider.value=String(state.vi); render();
+    }
+    if (e.key === "ArrowRight" && document.activeElement !== el("search") && state.vi < VERSIONS.length-1) {
+      state.vi++; slider.value=String(state.vi); render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
