@@ -198,7 +198,7 @@
   Generated from <code>pkg/machinery/config/types/</code> by <code>generate-data.py</code> &middot;
   versions derived from git release tags &middot;
   <a href="README.md">how this works</a> &middot;
-  <a href="../storage/README.md">storage tutorial</a>
+  <a href="https://github.com/alongwill/agent-skills/tree/main/talos/tutorials/config-explorer-v2">source</a>
 </footer>
 
 <div class="drawer" id="drawer"></div>
@@ -210,19 +210,39 @@
 
   var DOCS = window.TALOS_DOCS || [];
   var TREE = window.TALOS_V1ALPHA1 || {};
+  var META = window.TALOS_META || {};
   // shared with the v1 explorer so "Known" marks carry across both pages
   var STORE = "talos-config-explorer.v1";
 
-  var VERSIONS = ["v1.8","v1.9","v1.10","v1.11","v1.12","v1.13","v1.14"];
   var GROUP_LABEL = {
     network:"Networking", kubernetes:"Kubernetes", block:"Block / Volumes",
     storage:"Storage (LVM/RAID)", cri:"CRI / Registries", runtime:"Runtime / OS",
     cluster:"Cluster / Discovery", security:"Security", hardware:"Hardware",
-    siderolink:"SideroLink"
+    container:"Containers", siderolink:"SideroLink"
   };
-  var GROUP_ORDER = ["network","kubernetes","block","storage","cri","runtime","cluster","security","hardware","siderolink"];
 
   function vnum(v){ var p=v.replace("v","").split("."); return (+p[0])*1000 + (+p[1]); }
+
+  /* Slider stops and group list are derived from data.js, so refreshing the dataset
+     for a new Talos release needs no edits here. Floor is v1.8 (first config doc);
+     ceiling is the newest release any document claims. */
+  var VERSIONS = (function(){
+    var lo = vnum("v1.8"), hi = lo, out = [];
+    DOCS.forEach(function(d){ hi = Math.max(hi, vnum(d.since)); });
+    for (var n = lo; n <= hi; n++) out.push("v" + Math.floor(n/1000) + "." + (n%1000));
+    return out;
+  })();
+
+  // preferred order first, then any group data.js introduces that isn't listed above
+  var GROUP_ORDER = (function(){
+    var pref = ["network","kubernetes","block","storage","cri","runtime","cluster",
+                "security","hardware","container","siderolink"];
+    var seen = {}, out = [];
+    pref.concat(DOCS.map(function(d){ return d.group; })).forEach(function(g){
+      if (g && !seen[g]) { seen[g] = 1; out.push(g); }
+    });
+    return out;
+  })();
   var DOCBY = {}; DOCS.forEach(function(d){ DOCBY[d.kind]=d; });
 
   // ---- state ----
@@ -334,8 +354,14 @@
   var slider = el("slider");
   slider.max = String(VERSIONS.length - 1);
   slider.value = String(state.vi);
+  // the newest stop may still be the unreleased dev line -- say so rather than imply a release
+  var DEV = (META.devLineReleased === false) ? META.devLine : null;
   el("ticks").innerHTML = VERSIONS.map(function(v,i){
-    return '<span data-i="'+i+'">'+v.replace("v","")+'</span>';
+    var label = v.replace("v","") + (v === DEV ? "\u2009(dev)" : "");
+    var title = v === DEV
+      ? "unreleased dev line (" + (META.talosDescribe || "") + ")"
+      : "Talos " + v.replace("v","");
+    return '<span data-i="'+i+'" title="'+title+'">'+label+'</span>';
   }).join("");
   el("ticks").addEventListener("click", function(e){
     var t = e.target.closest("span[data-i]");
