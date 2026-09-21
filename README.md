@@ -12,7 +12,7 @@ Open `index.html`. No build, no server, no dependencies.
 
 ## Current dataset
 
-91 documents, 222 parsed `v1alpha1` fields, 74 of them now configured by a document.
+93 documents, 222 parsed `v1alpha1` fields, 74 of them now configured by a document.
 Derived from Talos at `v1.15.0-alpha.0`.
 
 | Release | New documents |
@@ -26,7 +26,7 @@ Derived from Talos at `v1.15.0-alpha.0`.
 | 1.12 | 19 |
 | 1.13 | 8 |
 | 1.14 | 45 |
-| 1.15 *(unreleased dev line)* | 2 |
+| 1.15 *(unreleased dev line)* | 4 |
 
 ## Updating
 
